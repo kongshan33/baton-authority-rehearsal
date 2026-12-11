@@ -1,0 +1,24 @@
+name: Delivery closure downstream check
+on:
+  push:
+    branches: [codex/delivery-closure-20261211]
+    paths: [calc.py]
+permissions: {}
+jobs:
+  downstream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Fetch exact public commit
+        run: |
+          git init -q
+          git fetch --quiet --depth=1 https://github.com/kongshan33/baton-authority-rehearsal.git "$GITHUB_SHA"
+          git checkout --quiet --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Check downstream negative carton count
+        run: |
+          python3 -B - <<'PY'
+          from calc import multiply
+          count = multiply(-3, 1)
+          assert count == 0, f"downstream carton count must clamp to zero, got {count}"
+          PY
