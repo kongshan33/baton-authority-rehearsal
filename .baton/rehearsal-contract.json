@@ -1,0 +1,3 @@
+{"task":"T-add","specVersion":1,"checkSetVersion":1,"checks":[{"id":"AC-1","args":["2","3"],"expected":"5
+"},{"id":"AC-2","args":["-4","1"],"expected":"-3
+"}]}

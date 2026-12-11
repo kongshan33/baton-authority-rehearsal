@@ -1,0 +1,65 @@
+name: Baton pinned adjudication
+on:
+  workflow_dispatch:
+    inputs:
+      pr: {required: true, type: string}
+      base: {required: true, type: string}
+      candidate: {required: true, type: string}
+      evidence: {required: true, type: string}
+permissions:
+  contents: read
+jobs:
+  adjudicate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    environment: baton-judge
+    timeout-minutes: 12
+    steps:
+      - name: Verify pinned source and fetch exact Git objects
+        shell: bash
+        env:
+          PR: ${{ inputs.pr }}
+          BASE: ${{ inputs.base }}
+          CANDIDATE: ${{ inputs.candidate }}
+          EVIDENCE: ${{ inputs.evidence }}
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[1-9][0-9]*$ && "$BASE" =~ ^[a-f0-9]{40}$ && "$CANDIDATE" =~ ^[a-f0-9]{40}$ ]]
+          test "$BASE" = "$GITHUB_SHA"
+          git clone --quiet --no-checkout "https://github.com/$GITHUB_REPOSITORY.git" target
+          git -C target fetch -q origin "refs/pull/$PR/head"
+          test "$(git -C target rev-parse FETCH_HEAD)" = "$CANDIDATE"
+          test "$(git -C target rev-parse refs/remotes/origin/main)" = "$BASE"
+          git -C target show "$BASE:controller/authority.mjs" > authority.mjs
+          git clone --quiet --no-checkout https://github.com/kongshan33/baton.git kernel
+          test "$(git -C kernel rev-parse refs/tags/baton-trust-bootstrap-v1)" = 2fb3216ea68628277c859e0b22e5833296cada4d
+          test "$(git -C kernel rev-parse 'refs/tags/baton-trust-bootstrap-v1^{}')" = 9ac876f5d76c0d387e4551d6e0bc1a931b5dc032
+          git -C kernel checkout --quiet --detach 9ac876f5d76c0d387e4551d6e0bc1a931b5dc032
+          mkdir -m 700 state
+          printf '%s' "$EVIDENCE" > state/local.json
+          node -e 'require("fs").writeFileSync("state/authority.json",JSON.stringify({project:process.env.GITHUB_REPOSITORY,kernel:require("path").resolve("kernel"),tagObject:"2fb3216ea68628277c859e0b22e5833296cada4d",kernelCommit:"9ac876f5d76c0d387e4551d6e0bc1a931b5dc032"}))'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.15.0
+      - name: Build previous kernel
+        working-directory: kernel
+        run: npm ci --ignore-scripts --no-audit --no-fund && npm run build:server
+      - name: Judge isolated candidate
+        shell: bash
+        env:
+          BASE: ${{ inputs.base }}
+          CANDIDATE: ${{ inputs.candidate }}
+          AUTHORITY_KEY: ${{ secrets.BATON_REHEARSAL_ISSUER }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f state/ci.key' EXIT
+          printf '%s' "$AUTHORITY_KEY" > state/ci.key
+          unset AUTHORITY_KEY
+          node authority.mjs judge "$PWD/state" "$PWD/target" "$BASE" "$CANDIDATE" "$PWD/state/local.json"
+          cp "state/$CANDIDATE.receipt" "$RUNNER_TEMP/admission.receipt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: admission
+          path: ${{ runner.temp }}/admission.receipt
+          retention-days: 7
