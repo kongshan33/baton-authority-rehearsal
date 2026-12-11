@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   adjudicate:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: macos-15
     environment: baton-judge
     timeout-minutes: 12
@@ -29,7 +29,7 @@ jobs:
           git clone --quiet --no-checkout "https://github.com/$GITHUB_REPOSITORY.git" target
           git -C target fetch -q origin "refs/pull/$PR/head"
           test "$(git -C target rev-parse FETCH_HEAD)" = "$CANDIDATE"
-          test "$(git -C target rev-parse refs/remotes/origin/main)" = "$BASE"
+          test "$(git -C target rev-parse "refs/remotes/origin/${GITHUB_REF_NAME}")" = "$BASE"
           git -C target show "$BASE:controller/authority.mjs" > authority.mjs
           git clone --quiet --no-checkout https://github.com/kongshan33/baton.git kernel
           test "$(git -C kernel rev-parse refs/tags/baton-trust-bootstrap-v1)" = 2fb3216ea68628277c859e0b22e5833296cada4d
@@ -37,7 +37,7 @@ jobs:
           git -C kernel checkout --quiet --detach 9ac876f5d76c0d387e4551d6e0bc1a931b5dc032
           mkdir -m 700 state
           printf '%s' "$EVIDENCE" > state/local.json
-          node -e 'require("fs").writeFileSync("state/authority.json",JSON.stringify({project:process.env.GITHUB_REPOSITORY,kernel:require("path").resolve("kernel"),tagObject:"2fb3216ea68628277c859e0b22e5833296cada4d",kernelCommit:"9ac876f5d76c0d387e4551d6e0bc1a931b5dc032"}))'
+          node -e 'require("fs").writeFileSync("state/authority.json",JSON.stringify({project:process.env.GITHUB_REPOSITORY,ref:process.env.GITHUB_REF,kernel:require("path").resolve("kernel"),tagObject:"2fb3216ea68628277c859e0b22e5833296cada4d",kernelCommit:"9ac876f5d76c0d387e4551d6e0bc1a931b5dc032"}))'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24.15.0

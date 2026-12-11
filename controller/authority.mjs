@@ -47,7 +47,7 @@ function binding(base, commit) {
   const highRisk = changed.some((p) => p !== 'src/add.sh');
   return {
     project: config.project,
-    ref: 'refs/heads/main',
+    ref: config.ref ?? 'refs/heads/main',
     base,
     commit,
     tree,
@@ -225,7 +225,7 @@ try {
   else if (operation === 'receive') {
     for (const line of readFileSync(0, 'utf8').trim().split('\n')) {
       const [base, commit, ref] = line.split(' ');
-      if (ref === 'refs/heads/main') admit(base, commit);
+      if (ref === (config.ref ?? 'refs/heads/main')) admit(base, commit);
       else requireValid(ref.startsWith('refs/heads/proposals/'), 'unsupported receiver ref');
     }
   } else throw new Error('unknown operation');
