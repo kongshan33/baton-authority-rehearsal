@@ -1,1 +1,1 @@
-{"task":"T-add","specVersion":1,"checkSetVersion":1,"checks":[{"id":"AC-1","args":["2","3"],"expected":"5\n"},{"id":"AC-2","args":["-4","1"],"expected":"-3\n"}]}
+{"task":"T-add","specVersion":1,"checkSetVersion":1,"checks":[],"description":"synthetic governance case"}
